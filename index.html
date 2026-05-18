@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>読譜練習</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Shippori+Mincho:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1814;
+    --border: #2e2b25;
+    --accent: #c9a84c;
+    --accent-dim: #7a6430;
+    --text: #e8e2d5;
+    --text-muted: #7a7368;
+    --staff-color: #e8e2d5;
+    --note-color: #c9a84c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+  }
+  header h1 {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+  }
+  .clef-badge {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  /* Main stage */
+  main {
+    width: 100%;
+    max-width: 640px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .staff-container {
+    width: 100%;
+    position: relative;
+  }
+
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 4px 24px rgba(201,168,76,0.08));
+  }
+
+  /* Progress bar */
+  .progress-bar-wrap {
+    width: 100%;
+    max-width: 640px;
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width linear;
+  }
+
+  /* Controls */
+  footer {
+    width: 100%;
+    max-width: 640px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .control-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    font-weight: 500;
+    min-width: 80px;
+  }
+
+  /* Interval slider */
+  .slider-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    flex: 1;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+  .slider-val {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* Range toggle buttons */
+  .btn-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .range-btn {
+    font-size: 0.68rem;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    padding: 5px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .range-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  /* Play/Pause */
+  .play-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-left: auto;
+  }
+  .play-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .play-btn svg { width: 14px; height: 14px; fill: currentColor; }
+
+  .control-bottom {
+    display: flex;
+    align-items: center;
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    animation: pulse 2s infinite;
+  }
+  .status-dot.paused {
+    background: var(--text-muted);
+    box-shadow: none;
+    animation: none;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .status-text {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    margin-left: 8px;
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>読譜練習</h1>
+  <div class="clef-badge" id="clefBadge">ト音記号</div>
+</header>
+
+<main>
+  <div class="staff-container">
+    <canvas id="staffCanvas"></canvas>
+  </div>
+</main>
+
+<div class="progress-bar-wrap">
+  <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+</div>
+
+<footer>
+  <div class="control-row">
+    <span class="control-label">切替間隔</span>
+    <div class="slider-group">
+      <input type="range" id="intervalSlider" min="1" max="10" step="0.5" value="3">
+      <span class="slider-val" id="intervalVal">3秒</span>
+    </div>
+  </div>
+  <div class="control-row">
+    <span class="control-label">音域</span>
+    <div class="btn-group" id="rangeButtons">
+      <button class="range-btn active" data-range="mid">中央（加線3本以内）</button>
+      <button class="range-btn" data-range="full">鍵盤の全範囲</button>
+    </div>
+  </div>
+  <div class="control-bottom">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">練習中</span>
+    <button class="play-btn" id="playBtn">
+      <svg viewBox="0 0 24 24" id="playIcon"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      一時停止
+    </button>
+  </div>
+</footer>
+
+<script>
+// ============================================================
+// NOTE DEFINITIONS
+// ============================================================
+// steps: 0 = bottom staff line, 0.5 = first space, 1 = second line, ...
+// Each whole step on the staff = 0.5 unit (line or space = 0.5)
+
+// TREBLE: bottom line = E4 (steps=0), top line = F5 (steps=4)
+// Ledger below: D4=-0.5, C4=-1, B3=-1.5, A3=-2, G3=-2.5
+// Ledger above: G5=4.5, A5=5, B5=5.5, C6=6, D6=6.5, E6=7
+
+const TREBLE_NOTES = [
+  { name:'G3', steps:-2.5 },
+  { name:'A3', steps:-2   },
+  { name:'B3', steps:-1.5 },
+  { name:'C4', steps:-1   },
+  { name:'D4', steps:-0.5 },
+  { name:'E4', steps: 0   },
+  { name:'F4', steps: 0.5 },
+  { name:'G4', steps: 1   },
+  { name:'A4', steps: 1.5 },
+  { name:'B4', steps: 2   },
+  { name:'C5', steps: 2.5 },
+  { name:'D5', steps: 3   },
+  { name:'E5', steps: 3.5 },
+  { name:'F5', steps: 4   },
+  { name:'G5', steps: 4.5 },
+  { name:'A5', steps: 5   },
+  { name:'B5', steps: 5.5 },
+  { name:'C6', steps: 6   },
+  { name:'D6', steps: 6.5 },
+  { name:'E6', steps: 7   },
+];
+
+// BASS: bottom line = G2 (steps=0), top line = A3 (steps=4)
+// Ledger below: F2=-0.5, E2=-1, D2=-1.5, C2=-2, B1=-2.5
+// Ledger above: B3=4.5, C4=5, D4=5.5, E4=6, F4=6.5, G4=7
+
+const BASS_NOTES = [
+  { name:'B1', steps:-2.5 },
+  { name:'C2', steps:-2   },
+  { name:'D2', steps:-1.5 },
+  { name:'E2', steps:-1   },
+  { name:'F2', steps:-0.5 },
+  { name:'G2', steps: 0   },
+  { name:'A2', steps: 0.5 },
+  { name:'B2', steps: 1   },
+  { name:'C3', steps: 1.5 },
+  { name:'D3', steps: 2   },
+  { name:'E3', steps: 2.5 },
+  { name:'F3', steps: 3   },
+  { name:'G3', steps: 3.5 },
+  { name:'A3', steps: 4   },
+  { name:'B3', steps: 4.5 },
+  { name:'C4', steps: 5   },
+  { name:'D4', steps: 5.5 },
+  { name:'E4', steps: 6   },
+  { name:'F4', steps: 6.5 },
+  { name:'G4', steps: 7   },
+];
+
+// Range indices into each array
+// "mid": staff + 3 ledger lines above/below → steps -1.5 to 5.5 → indices 2..17 (treble), 2..17 (bass)
+// "full": all notes
+const RANGES = {
+  mid:  { treble:[2,17], bass:[2,17] },
+  full: { treble:[0,19], bass:[0,19] },
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let intervalSec = 3;
+let currentRange = 'mid';
+let isPlaying = true;
+let currentClef = 'treble';
+let currentNote = null;
+let timer = null;
+let progressStart = null;
+let progressFrame = null;
+
+// ============================================================
+// CANVAS
+// ============================================================
+const canvas = document.getElementById('staffCanvas');
+const ctx = canvas.getContext('2d');
+
+// Canvas is sized to accommodate up to 3 ledger lines above/below
+// We leave vertical padding so ledger lines have room
+const CANVAS_W = 600;
+const CANVAS_H = 280;
+canvas.width = CANVAS_W;
+canvas.height = CANVAS_H;
+
+const STAFF_LEFT = 80;
+const STAFF_RIGHT = CANVAS_W - 30;
+const LINE_GAP = 20; // px between staff lines
+const NOTE_R = 9;    // note head radius (x-axis)
+
+// 5 staff lines. We center vertically with room for 3 ledger lines top+bottom.
+// Total staff height = 4 * LINE_GAP = 80px
+// 3 ledger lines above/below need 3 * LINE_GAP = 60px each side → total needed = 80+120+padding
+// Center staff in canvas:
+const STAFF_TOP = (CANVAS_H - 4 * LINE_GAP) / 2;
+
+// y of staff line n (0=top, 4=bottom)
+function lineY(n) { return STAFF_TOP + n * LINE_GAP; }
+
+// steps=0 → bottom line (lineY(4)), steps=4 → top line (lineY(0))
+function stepsToY(steps) { return lineY(4) - steps * LINE_GAP; }
+
+// ============================================================
+// DRAWING
+// ============================================================
+function drawBackground() {
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+  const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  grad.addColorStop(0, '#1a1814');
+  grad.addColorStop(1, '#141210');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+}
+
+function drawStaffLines() {
+  ctx.strokeStyle = '#d8d2c4';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(STAFF_LEFT, lineY(i));
+    ctx.lineTo(STAFF_RIGHT, lineY(i));
+    ctx.stroke();
+  }
+}
+
+// Treble clef: G-clef, the curl wraps around G4 = second line from bottom = lineY(3)
+// We draw using an SVG unicode glyph approach via canvas text with a music font fallback,
+// but for maximum compatibility we use a carefully tuned bezier path.
+function drawTrebleClef() {
+  // Anchor: the G-curl sits on lineY(3) (G4 line)
+  // The symbol spans from about lineY(4)+LINE_GAP (one ledger below) to lineY(0)-LINE_GAP*2 (two above)
+  // We scale so the staff height (4*LINE_GAP) maps correctly.
+
+  const gLineY = lineY(3); // G4 = second line from bottom = lineY(3)
+  const staffH = 4 * LINE_GAP; // 80px
+
+  // Draw using canvas path. All coordinates are in "staff units" then scaled.
+  // Reference design: staff height = 100 units, G-line at y=25 from top of staff
+  const S = staffH / 100; // scale factor
+  const ox = STAFF_LEFT - 10; // x origin (right edge of clef area)
+  const oy = lineY(0);        // y origin = top of staff
+
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(S, S);
+
+  ctx.strokeStyle = '#e8e2d5';
+  ctx.fillStyle = '#e8e2d5';
+  ctx.lineWidth = 3.5 / S;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Treble clef in staff-unit space (staff = 0..100 top to bottom, G-line at 75)
+  // Main body: stroke path
+  ctx.beginPath();
+  // Start at bottom of stem (below staff)
+  ctx.moveTo(-2, 130);
+  // Bottom curl
+  ctx.bezierCurveTo(-14, 130, -18, 118, -14, 112);
+  ctx.bezierCurveTo(-10, 106,   0, 108,   4, 115);
+  ctx.bezierCurveTo( 10, 124,   6, 138,  -2, 140);
+  ctx.bezierCurveTo(-12, 143, -20, 132, -16, 120);
+  // Stem going up
+  ctx.bezierCurveTo(-14, 108,  -8,  96,  -4,  80);
+  ctx.bezierCurveTo(  0,  64,   2,  48,   2,  30);
+  // Middle loop (wraps around G-line at y=75)
+  ctx.bezierCurveTo(  2,  14,   8,   4,  12,  -2);
+  // Top curl
+  ctx.bezierCurveTo( 18, -10,  22,  -4,  20,   4);
+  ctx.bezierCurveTo( 18,  14,   8,  20,   0,  22);
+  ctx.bezierCurveTo(-10,  24, -20,  18, -22,   8);
+  ctx.bezierCurveTo(-26,  -4, -18, -16,  -6, -14);
+  ctx.bezierCurveTo(  4, -12,  12,   0,  10,  14);
+  ctx.bezierCurveTo(  8,  28,   0,  40,  -8,  50);
+  ctx.bezierCurveTo(-16,  60, -20,  68, -18,  76);
+  // G-line loop
+  ctx.bezierCurveTo(-16,  84,  -8,  90,   2,  88);
+  ctx.bezierCurveTo( 14,  86,  20,  76,  18,  66);
+  ctx.bezierCurveTo( 16,  56,   6,  50,  -4,  52);
+  ctx.bezierCurveTo(-12,  54, -16,  62, -12,  68);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// Bass clef: F-clef, the dot sits on F3 = fourth line from bottom = lineY(1)
+// The main curve starts at F-line and sweeps down-right
+function drawBassClef() {
+  const fLineY = lineY(1); // F3 = 4th line from bottom = lineY(1)
+  const staffH = 4 * LINE_GAP;
+  const S = staffH / 100;
+  const ox = STAFF_LEFT - 8;
+  const oy = lineY(0); // top of staff
+
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(S, S);
+
+  ctx.strokeStyle = '#e8e2d5';
+  ctx.fillStyle = '#e8e2d5';
+  ctx.lineWidth = 4 / S;
+  ctx.lineCap = 'round';
+
+  // F-line in staff units: lineY(1) relative to lineY(0) = LINE_GAP = 100/4 = 25
+  // So F-line is at y=25 in staff units
+
+  // Main curve: starts at F-line (y=25), sweeps to bottom
+  ctx.beginPath();
+  ctx.moveTo(0, 25);
+  ctx.bezierCurveTo( 8,  18,  18,  14,  20,  20);
+  ctx.bezierCurveTo( 22,  28,  12,  40,   0,  48);
+  ctx.bezierCurveTo(-12,  56, -14,  68,  -6,  76);
+  ctx.bezierCurveTo(  2,  84,  14,  82,  18,  74);
+  ctx.stroke();
+
+  // Starting dot (on F line, y=25)
+  ctx.beginPath();
+  ctx.arc(0, 25, 5 / S, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Two dots to the right, vertically centered around y=25 ± gap
+  ctx.beginPath();
+  ctx.arc(28, 18, 4 / S, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(28, 34, 4 / S, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawNote(note) {
+  const y = stepsToY(note.steps);
+  const noteX = CANVAS_W / 2 + 20;
+
+  // --- Ledger lines ---
+  // We need a ledger line at every even step (on-line position) outside the staff.
+  // On-staff lines are at steps 0,1,2,3,4.
+  // Below staff: steps 0 is the bottom staff line, so ledger lines at steps -1,-2,-3,...
+  //   but only at integer steps (not half-steps which are spaces)
+  //   Actually staff lines are at steps 0,1,2,3,4 (integers).
+  //   Spaces are 0.5,1.5,2.5,3.5. Ledger lines needed below at -1,-2,... and above at 5,6,...
+  //   BUT: for a note at step -0.5 (space below first ledger line), we still need the ledger at -1? No—
+  //   we only draw ledger lines AT or BEYOND the note's position.
+  //   Rule: draw ledger at step s if: s is integer, s<0 or s>4, AND s is between 0 and note.steps (exclusive of staff)
+
+  ctx.strokeStyle = '#c8c2b4';
+  ctx.lineWidth = 1.8;
+  const lw = NOTE_R + 7;
+
+  // Below staff: ledger lines at integer steps from -1 down to floor(note.steps) if note.steps < 0
+  if (note.steps < 0) {
+    const lowest = Math.floor(note.steps); // e.g. steps=-1.5 → floor=-2
+    for (let s = -1; s >= lowest; s--) {
+      const ly = stepsToY(s);
+      ctx.beginPath();
+      ctx.moveTo(noteX - lw, ly);
+      ctx.lineTo(noteX + lw, ly);
+      ctx.stroke();
+    }
+  }
+
+  // Above staff: ledger lines at integer steps from 5 up to ceil(note.steps) if note.steps > 4
+  if (note.steps > 4) {
+    const highest = Math.ceil(note.steps);
+    for (let s = 5; s <= highest; s++) {
+      const ly = stepsToY(s);
+      ctx.beginPath();
+      ctx.moveTo(noteX - lw, ly);
+      ctx.lineTo(noteX + lw, ly);
+      ctx.stroke();
+    }
+  }
+
+  // --- Note head ---
+  ctx.save();
+  ctx.translate(noteX, y);
+  ctx.rotate(-0.15);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, NOTE_R, NOTE_R * 0.72, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#c9a84c';
+  ctx.fill();
+  ctx.restore();
+
+  // --- Stem ---
+  // Stem goes up if note is below middle line (steps < 2), down if above
+  const stemUp = note.steps < 2;
+  ctx.strokeStyle = '#c9a84c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (stemUp) {
+    ctx.moveTo(noteX + NOTE_R - 1, y);
+    ctx.lineTo(noteX + NOTE_R - 1, y - LINE_GAP * 3.5);
+  } else {
+    ctx.moveTo(noteX - NOTE_R + 1, y);
+    ctx.lineTo(noteX - NOTE_R + 1, y + LINE_GAP * 3.5);
+  }
+  ctx.stroke();
+}
+
+function render(note, clef) {
+  drawBackground();
+  drawStaffLines();
+  if (clef === 'treble') drawTrebleClef();
+  else drawBassClef();
+  if (note) drawNote(note);
+}
+
+// ============================================================
+// QUIZ LOGIC
+// ============================================================
+function pickNote() {
+  const clef = Math.random() < 0.5 ? 'treble' : 'bass';
+  const pool = clef === 'treble' ? TREBLE_NOTES : BASS_NOTES;
+  const [lo, hi] = RANGES[currentRange][clef];
+  const subset = pool.slice(lo, hi + 1);
+  const note = subset[Math.floor(Math.random() * subset.length)];
+  return { clef, note };
+}
+
+function showNote({ clef, note }) {
+  currentClef = clef;
+  currentNote = note;
+  render(note, clef);
+  document.getElementById('clefBadge').textContent =
+    clef === 'treble' ? 'ト音記号' : 'ヘ音記号';
+}
+
+function nextNote() {
+  showNote(pickNote());
+  startProgress();
+}
+
+// ============================================================
+// PROGRESS BAR
+// ============================================================
+function startProgress() {
+  if (progressFrame) cancelAnimationFrame(progressFrame);
+  progressStart = performance.now();
+  const dur = intervalSec * 1000;
+  const bar = document.getElementById('progressBar');
+  bar.style.width = '0%';
+  function tick(now) {
+    const pct = Math.min(((now - progressStart) / dur) * 100, 100);
+    bar.style.width = pct + '%';
+    if (pct < 100) progressFrame = requestAnimationFrame(tick);
+  }
+  progressFrame = requestAnimationFrame(tick);
+}
+
+function stopProgress() {
+  if (progressFrame) { cancelAnimationFrame(progressFrame); progressFrame = null; }
+}
+
+// ============================================================
+// TIMER
+// ============================================================
+function startTimer() {
+  stopTimer();
+  nextNote();
+  timer = setInterval(nextNote, intervalSec * 1000);
+}
+
+function stopTimer() {
+  if (timer) { clearInterval(timer); timer = null; }
+  stopProgress();
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const dot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const btn = document.getElementById('playBtn');
+  if (isPlaying) {
+    startTimer();
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>一時停止`;
+    dot.classList.remove('paused');
+    statusText.textContent = '練習中';
+  } else {
+    stopTimer();
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:currentColor"><path d="M8 5v14l11-7z"/></svg>再開`;
+    dot.classList.add('paused');
+    statusText.textContent = '一時停止中';
+  }
+}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+const slider = document.getElementById('intervalSlider');
+const valLabel = document.getElementById('intervalVal');
+slider.addEventListener('input', () => {
+  intervalSec = parseFloat(slider.value);
+  valLabel.textContent = intervalSec + '秒';
+  if (isPlaying) startTimer();
+});
+
+document.getElementById('rangeButtons').addEventListener('click', e => {
+  const btn = e.target.closest('.range-btn');
+  if (!btn) return;
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentRange = btn.dataset.range;
+  if (isPlaying) startTimer();
+  else nextNote();
+});
+
+document.getElementById('playBtn').addEventListener('click', togglePlay);
+
+// ============================================================
+// INIT
+// ============================================================
+startTimer();
+</script>
+</body>
+</html>
